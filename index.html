@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Creative Coding Lab</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Space+Mono&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #08080f;
+      color: #f0f0f0;
+      font-family: 'Space Mono', monospace;
+      min-height: 100vh;
+    }
+
+    /* animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,60,172,.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,60,172,.05) 1px, transparent 1px);
+      background-size: 55px 55px;
+      animation: gridScroll 18s linear infinite;
+      pointer-events: none;
+      z-index: 0;
+    }
+    @keyframes gridScroll { to { background-position: 0 55px; } }
+
+    /* hero */
+    header {
+      position: relative;
+      z-index: 1;
+      padding: clamp(3rem, 10vw, 8rem) clamp(1.5rem, 6vw, 6rem);
+      min-height: 60vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    .tag {
+      font-size: .68rem;
+      letter-spacing: .3em;
+      text-transform: uppercase;
+      color: #00f5d4;
+      margin-bottom: 1.2rem;
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(3rem, 11vw, 9rem);
+      font-weight: 800;
+      line-height: .92;
+      margin-bottom: 1.5rem;
+    }
+    h1 .pink { color: #ff3cac; }
+    h1 .cyan { color: #00f5d4; }
+
+    .subtitle {
+      font-size: clamp(.75rem, 1.5vw, .9rem);
+      color: #666;
+      max-width: 480px;
+      line-height: 1.9;
+    }
+
+    /* cards */
+    .cards {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+      gap: 2px;
+      margin: 0 0 4rem;
+    }
+
+    .card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      position: relative;
+      aspect-ratio: 4/3;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .card-bg {
+      position: absolute;
+      inset: 0;
+      transition: transform .5s cubic-bezier(.23,1,.32,1);
+    }
+    .card:hover .card-bg { transform: scale(1.04); }
+
+    .card:nth-child(1) .card-bg {
+      background: radial-gradient(ellipse at 30% 40%, rgba(255,60,172,.35) 0%, transparent 55%),
+                  radial-gradient(ellipse at 75% 70%, rgba(0,245,212,.2) 0%, transparent 55%),
+                  #0c0c1a;
+    }
+    .card:nth-child(2) .card-bg {
+      background: radial-gradient(ellipse at 70% 30%, rgba(0,245,212,.35) 0%, transparent 55%),
+                  radial-gradient(ellipse at 25% 75%, rgba(255,60,172,.2) 0%, transparent 55%),
+                  #0a150d;
+    }
+
+    /* floating dots per card */
+    .dots { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    .dot {
+      position: absolute; border-radius: 50%;
+      animation: rise linear infinite;
+      opacity: 0;
+    }
+    @keyframes rise {
+      0%   { transform: translateY(110%) scale(0); opacity: 0; }
+      10%  { opacity: .8; }
+      90%  { opacity: .6; }
+      100% { transform: translateY(-20px) scale(1.4); opacity: 0; }
+    }
+
+    .card-overlay {
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,.35);
+      opacity: 0; transition: opacity .25s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .card:hover .card-overlay { opacity: 1; }
+
+    .open-btn {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700; font-size: .82rem;
+      letter-spacing: .1em; text-transform: uppercase;
+      padding: .75rem 2rem;
+      border: none; cursor: pointer;
+      transform: translateY(8px);
+      transition: transform .25s;
+    }
+    .card:hover .open-btn { transform: translateY(0); }
+    .card:nth-child(1) .open-btn { background: #ff3cac; color: #000; }
+    .card:nth-child(2) .open-btn { background: #00f5d4; color: #000; }
+
+    .card-info {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      padding: 1.8rem;
+      background: linear-gradient(transparent, rgba(0,0,0,.75));
+    }
+
+    .card-num {
+      font-size: .6rem; letter-spacing: .3em; margin-bottom: .4rem;
+    }
+    .card:nth-child(1) .card-num { color: #ff3cac; }
+    .card:nth-child(2) .card-num { color: #00f5d4; }
+
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.3rem, 3vw, 2rem);
+      font-weight: 800; line-height: 1.1; margin-bottom: .4rem;
+    }
+
+    .card-desc {
+      font-size: .7rem; color: rgba(255,255,255,.55); line-height: 1.6;
+    }
+
+    .badges { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .7rem; }
+    .badge {
+      font-size: .58rem; letter-spacing: .12em; text-transform: uppercase;
+      padding: .18rem .55rem; border: 1px solid rgba(255,255,255,.18);
+      color: rgba(255,255,255,.45);
+    }
+
+    footer {
+      position: relative; z-index: 1;
+      padding: 2rem clamp(1.5rem, 6vw, 6rem);
+      border-top: 1px solid rgba(255,255,255,.05);
+      display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 1rem;
+      font-size: .68rem; color: #444;
+    }
+    .footer-logo { font-family:'Syne',sans-serif; font-weight:800; font-size:1.1rem; color:#ff3cac; }
+
+    @media (max-width:600px) {
+      .cards { grid-template-columns: 1fr; }
+      .card  { aspect-ratio: 3/2; }
+      footer { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <p class="tag">LEM · Edições Multimédia Interativas · p5.js</p>
+  <h1>CREATIVE<br><span class="pink">CODING</span><br><span class="cyan">LAB</span></h1>
+  <p class="subtitle">Dois projetos interativos com som, câmara e movimento — código como matéria criativa.</p>
+</header>
+
+<section class="cards">
+
+  <a class="card" href="projeto1/index.html">
+    <div class="card-bg"></div>
+    <div class="dots" id="d1"></div>
+    <div class="card-overlay"><button class="open-btn">→ Abrir</button></div>
+    <div class="card-info">
+      <p class="card-num">01 / 02</p>
+      <h2 class="card-title">Particle Symphony</h2>
+      <p class="card-desc">Partículas que dançam com o som — microfone ou ficheiro de áudio.</p>
+      <div class="badges">
+        <span class="badge">🎤 Microfone</span>
+        <span class="badge">🖱 Rato</span>
+        <span class="badge">⌨ Teclado</span>
+        <span class="badge">🎛 GUI</span>
+      </div>
+    </div>
+  </a>
+
+  <a class="card" href="projeto2/index.html">
+    <div class="card-bg"></div>
+    <div class="dots" id="d2"></div>
+    <div class="card-overlay"><button class="open-btn">→ Abrir</button></div>
+    <div class="card-info">
+      <p class="card-num">02 / 02</p>
+      <h2 class="card-title">Pixel Mirror</h2>
+      <p class="card-desc">Câmara ao vivo com filtros em tempo real: glitch, ASCII, térmico e mais.</p>
+      <div class="badges">
+        <span class="badge">📷 Câmara</span>
+        <span class="badge">🖱 Rato</span>
+        <span class="badge">⌨ Teclado</span>
+        <span class="badge">🎛 GUI</span>
+      </div>
+    </div>
+  </a>
+
+</section>
+
+<footer>
+  <span class="footer-logo">CCL</span>
+  <span>p5.js · LEM – Edições Multimédia Interativas</span>
+</footer>
+
+<script>
+  function makeDots(id, col1, col2) {
+    var c = document.getElementById(id);
+    for (var i = 0; i < 22; i++) {
+      var d = document.createElement('div');
+      d.className = 'dot';
+      var sz = Math.random() * 4 + 1;
+      d.style.cssText = [
+        'width:' + sz + 'px',
+        'height:' + sz + 'px',
+        'left:' + (Math.random() * 100) + '%',
+        'background:' + (Math.random() > .5 ? col1 : col2),
+        'animation-duration:' + (Math.random() * 7 + 4) + 's',
+        'animation-delay:' + (Math.random() * 6) + 's'
+      ].join(';');
+      c.appendChild(d);
+    }
+  }
+  makeDots('d1', '#ff3cac', '#ffe600');
+  makeDots('d2', '#00f5d4', '#ff3cac');
+</script>
+</body>
+</html>

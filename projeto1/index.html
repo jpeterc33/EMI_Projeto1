@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Particle Symphony</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Space+Mono&display=swap" rel="stylesheet">
+  <!-- p5.js ONLY — NO p5.sound (that causes "Loading...") -->
+  <script src="../libs/p5.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #07070f; font-family: 'Space Mono', monospace; color: #f0f0f0; overflow: hidden; }
+
+    .back-btn {
+      position: fixed; top: 1.2rem; left: 1.2rem; z-index: 200;
+      background: rgba(0,0,0,.75); border: 1px solid #ff3cac; color: #ff3cac;
+      font-family: 'Space Mono', monospace; font-size: .7rem; letter-spacing: .14em;
+      padding: .45rem .9rem; text-decoration: none;
+      transition: background .18s, color .18s; backdrop-filter: blur(8px);
+    }
+    .back-btn:hover { background: #ff3cac; color: #000; }
+
+    .proj-title {
+      position: fixed; top: 1.35rem; left: 50%; transform: translateX(-50%);
+      z-index: 200; font-family: 'Syne', sans-serif; font-size: clamp(.65rem,2vw,.9rem);
+      font-weight: 800; letter-spacing: .2em; text-transform: uppercase;
+      color: rgba(255,255,255,.3); pointer-events: none; white-space: nowrap;
+    }
+
+    #panel {
+      position: fixed; right: 0; top: 0; bottom: 0; width: clamp(190px,21vw,265px);
+      background: rgba(10,10,20,.93); border-left: 1px solid rgba(255,255,255,.07);
+      backdrop-filter: blur(18px); padding: 4.5rem 1.3rem 1.3rem;
+      display: flex; flex-direction: column; gap: .95rem;
+      overflow-y: auto; z-index: 150; transition: transform .3s;
+    }
+    #panel.hide { transform: translateX(100%); }
+
+    .panel-toggle {
+      position: fixed; right: 1rem; top: 1.2rem; z-index: 200;
+      background: rgba(0,0,0,.75); border: 1px solid rgba(255,255,255,.2);
+      color: #f0f0f0; font-family: 'Space Mono', monospace; font-size: .7rem;
+      padding: .45rem .75rem; cursor: pointer; backdrop-filter: blur(8px);
+      transition: border-color .18s;
+    }
+    .panel-toggle:hover { border-color: #ff3cac; color: #ff3cac; }
+
+    .psec { border-bottom: 1px solid rgba(255,255,255,.06); padding-bottom: .9rem; }
+    .plabel { font-size: .56rem; letter-spacing: .3em; text-transform: uppercase; color: #555; margin-bottom: .65rem; }
+    .row { display: flex; flex-direction: column; gap: .6rem; }
+    .item label { display: flex; justify-content: space-between; font-size: .6rem; color: rgba(255,255,255,.42); margin-bottom: .2rem; }
+    .item label b { color: #ff3cac; font-weight: 400; }
+
+    input[type=range] {
+      width: 100%; appearance: none; height: 2px;
+      background: rgba(255,255,255,.12); cursor: pointer; outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      appearance: none; width: 11px; height: 11px;
+      border-radius: 50%; background: #ff3cac; cursor: pointer;
+    }
+
+    .btn {
+      width: 100%; background: transparent; border: 1px solid rgba(255,255,255,.14);
+      color: rgba(255,255,255,.5); font-family: 'Space Mono', monospace;
+      font-size: .6rem; letter-spacing: .07em; padding: .48rem .55rem;
+      cursor: pointer; text-align: left; transition: all .18s;
+    }
+    .btn:hover { border-color: #ff3cac; color: #ff3cac; }
+    .btn.on { background: #ff3cac; border-color: #ff3cac; color: #000; }
+
+    .swatches { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .sw {
+      width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+      border: 2px solid transparent; transition: transform .18s, border-color .18s;
+    }
+    .sw:hover { transform: scale(1.2); }
+    .sw.on { border-color: #fff; }
+
+    .filelab {
+      display: block; width: 100%; padding: .5rem; border: 1px dashed rgba(255,255,255,.18);
+      color: rgba(255,255,255,.35); font-family: 'Space Mono', monospace;
+      font-size: .57rem; cursor: pointer; text-align: center; transition: all .18s;
+    }
+    .filelab:hover { border-color: #00f5d4; color: #00f5d4; }
+    input[type=file] { display: none; }
+
+    /* START OVERLAY */
+    #startOverlay {
+      position: fixed; inset: 0; background: rgba(7,7,15,.97);
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; z-index: 500; gap: 1.5rem; transition: opacity .4s;
+    }
+    #startOverlay h2 {
+      font-family: 'Syne', sans-serif; font-size: clamp(2.2rem,8vw,5rem);
+      font-weight: 800; text-align: center; line-height: 1;
+    }
+    #startOverlay h2 span { color: #ff3cac; }
+    #startOverlay p { font-size: .78rem; color: #555; text-align: center; max-width: 360px; line-height: 1.8; }
+    #startOverlay button {
+      background: #ff3cac; color: #000; font-family: 'Syne', sans-serif;
+      font-weight: 700; font-size: .85rem; letter-spacing: .1em; text-transform: uppercase;
+      padding: .85rem 2.2rem; border: none; cursor: pointer; transition: transform .2s;
+    }
+    #startOverlay button:hover { transform: scale(1.06); }
+
+    #status {
+      position: fixed; bottom: .8rem; left: 1.2rem; z-index: 200;
+      font-size: .56rem; color: #444; letter-spacing: .09em;
+    }
+    #status span { color: #00f5d4; }
+
+    .hints {
+      position: fixed; bottom: .8rem; left: 50%; transform: translateX(-50%);
+      z-index: 200; display: flex; gap: .7rem; flex-wrap: wrap; justify-content: center;
+    }
+    .hint { font-size: .5rem; color: #444; }
+    kbd {
+      background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.13);
+      padding: .08rem .28rem; font-size: .5rem; margin-right: .2rem;
+    }
+
+    @media(max-width:600px){
+      #panel { width:100%; height:46vh; top:auto; bottom:0; border-left:none; border-top:1px solid rgba(255,255,255,.07); padding-top:.9rem; }
+      #panel.hide { transform:translateY(100%); }
+      .hints { display:none; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="startOverlay">
+  <h2>PARTICLE<br><span>SYMPHONY</span></h2>
+  <p>Partículas que dançam com o teu microfone ou com um ficheiro de áudio.</p>
+  <button id="startBtn">🎤 Iniciar</button>
+</div>
+
+<a class="back-btn" href="../index.html">← Voltar</a>
+<div class="proj-title">01 — Particle Symphony</div>
+<button class="panel-toggle" id="togglePanel">⚙ Painel</button>
+
+<div id="panel">
+  <div class="psec">
+    <p class="plabel">Fonte de Áudio</p>
+    <div class="row">
+      <button class="btn on" id="btnMic">🎤 Microfone</button>
+      <label class="filelab" for="fileIn">📁 Carregar ficheiro de som</label>
+      <input type="file" id="fileIn" accept="audio/*">
+    </div>
+  </div>
+  <div class="psec">
+    <p class="plabel">Partículas</p>
+    <div class="row">
+      <div class="item"><label>Quantidade <b id="vCount">200</b></label><input type="range" id="sCount" min="30" max="500" value="200"></div>
+      <div class="item"><label>Tamanho <b id="vSize">4</b></label><input type="range" id="sSize" min="1" max="18" value="4"></div>
+      <div class="item"><label>Velocidade <b id="vSpeed">3</b></label><input type="range" id="sSpeed" min="1" max="10" value="3"></div>
+      <div class="item"><label>Sensibilidade <b id="vSens">5</b></label><input type="range" id="sSens" min="1" max="10" value="5"></div>
+      <div class="item"><label>Rastro <b id="vTrail">18</b></label><input type="range" id="sTrail" min="5" max="80" value="18"></div>
+    </div>
+  </div>
+  <div class="psec">
+    <p class="plabel">Modo</p>
+    <div class="row">
+      <button class="btn on" id="mExplosion">💥 Explosão</button>
+      <button class="btn" id="mOrbit">🌀 Órbita</button>
+      <button class="btn" id="mRain">🌧 Chuva</button>
+      <button class="btn" id="mWave">〰 Onda</button>
+    </div>
+  </div>
+  <div class="psec">
+    <p class="plabel">Paleta</p>
+    <div class="swatches" id="swatches"></div>
+  </div>
+  <div class="psec">
+    <p class="plabel">Ações</p>
+    <div class="row">
+      <button class="btn" id="btnClear">🗑 Limpar</button>
+      <button class="btn" id="btnFreeze">❄ Pausar</button>
+      <button class="btn" id="btnSave">💾 Guardar PNG</button>
+    </div>
+  </div>
+</div>
+
+<div id="status">
+  modo: <span id="stMode">explosão</span> &nbsp;|&nbsp;
+  vol: <span id="stVol">0</span>% &nbsp;|&nbsp;
+  pts: <span id="stPts">0</span>
+</div>
+
+<div class="hints">
+  <span class="hint"><kbd>1–4</kbd>modo</span>
+  <span class="hint"><kbd>Space</kbd>pausar</span>
+  <span class="hint"><kbd>C</kbd>limpar</span>
+  <span class="hint"><kbd>S</kbd>guardar</span>
+  <span class="hint"><kbd>↑↓</kbd>sensib.</span>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════
+var PALS = [
+  [[255,60,172],[0,245,212],[255,230,0],[123,47,255]],
+  [[255,107,0],[255,0,64],[255,200,0],[255,69,0]],
+  [[0,180,216],[0,119,182],[72,202,228],[3,4,94]],
+  [[82,183,136],[149,213,178],[45,106,79],[208,240,192]],
+  [[255,255,255],[180,180,180],[100,100,100],[50,50,50]],
+  [[247,37,133],[181,23,158],[114,9,183],[76,201,240]]
+];
+var PAL_CSS = ['#ff3cac,#00f5d4','#ff6b00,#ffcc00','#00b4d8,#90e0ef','#52b788,#b7e4c7','#ffffff,#888888','#f72585,#4cc9f0'];
+
+var palIdx = 0;
+var mode   = 'explosion';
+var frozen = false;
+var cfg    = { count:200, size:4, speed:3, sens:5, trail:18 };
+
+// ══════════════════════════════════════════
+// AUDIO  — pure Web Audio API, no p5.sound
+// ══════════════════════════════════════════
+var audioCtx     = null;
+var analyser     = null;
+var micStream    = null;
+var fileSource   = null;
+var freqData     = null;
+var vol          = 0;   // 0–1 smoothed
+var audioActive  = false;
+var usingMic     = false;
+
+function initAudioContext() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.smoothingTimeConstant = 0.8;
+  freqData = new Uint8Array(analyser.frequencyBinCount);
+}
+
+function startMic(callback) {
+  initAudioContext();
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+    .then(function(stream) {
+      micStream = stream;
+      var src = audioCtx.createMediaStreamSource(stream);
+      src.connect(analyser);
+      audioActive = true;
+      usingMic = true;
+      document.getElementById('btnMic').classList.add('on');
+      if (callback) callback();
+    })
+    .catch(function(err) {
+      console.warn('Mic error:', err);
+      // continue without audio
+      if (callback) callback();
+    });
+}
+
+function stopMic() {
+  if (micStream) {
+    micStream.getTracks().forEach(function(t) { t.stop(); });
+    micStream = null;
+  }
+  usingMic = false;
+  audioActive = false;
+}
+
+function loadAudioFile(file) {
+  initAudioContext();
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    audioCtx.decodeAudioData(e.target.result, function(buffer) {
+      if (fileSource) { try { fileSource.stop(); } catch(ex) {} }
+      fileSource = audioCtx.createBufferSource();
+      fileSource.buffer = buffer;
+      fileSource.loop = true;
+      fileSource.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      fileSource.start(0);
+      audioActive = true;
+      usingMic = false;
+      document.getElementById('btnMic').classList.remove('on');
+    }, function(err) { console.warn('Decode error:', err); });
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function getVolume() {
+  if (!audioActive || !analyser) return 0;
+  analyser.getByteFrequencyData(freqData);
+  var sum = 0;
+  for (var i = 0; i < freqData.length; i++) sum += freqData[i];
+  return (sum / freqData.length) / 255;
+}
+
+// ══════════════════════════════════════════
+// PARTICLE
+// ══════════════════════════════════════════
+function Particle(W, H) { this.init(W, H); }
+
+Particle.prototype.init = function(W, H) {
+  this.W = W; this.H = H;
+  this.x  = W / 2 + (Math.random() - .5) * 40;
+  this.y  = H / 2 + (Math.random() - .5) * 40;
+  this.px = this.x; this.py = this.y;
+  this.vx = (Math.random() - .5) * 4;
+  this.vy = (Math.random() - .5) * 4;
+  var c   = PALS[palIdx][Math.floor(Math.random() * PALS[palIdx].length)];
+  this.r  = c[0]; this.g = c[1]; this.b = c[2];
+  this.sz       = Math.random() * cfg.size + 1;
+  this.angle    = Math.random() * Math.PI * 2;
+  this.radius   = Math.random() * 180 + 50;
+  this.ospeed   = (Math.random() - .5) * .05;
+  this.phase    = Math.random() * Math.PI * 2;
+  this.specIdx  = Math.floor(Math.random() * 80);
+  if (mode === 'rain') { this.x = Math.random() * W; this.y = -10; this.px = this.x; this.py = this.y; }
+};
+
+Particle.prototype.recolor = function() {
+  var c = PALS[palIdx][Math.floor(Math.random() * PALS[palIdx].length)];
+  this.r = c[0]; this.g = c[1]; this.b = c[2];
+};
+
+Particle.prototype.update = function(frameCount) {
+  var W = this.W, H = this.H;
+  var boost = 1 + vol * 5;
+  var sv = (freqData && freqData[this.specIdx]) ? freqData[this.specIdx] / 255 : 0;
+
+  if (mode === 'explosion') {
+    this.vx += (Math.random() - .5) * .5 * boost;
+    this.vy += (Math.random() - .5) * .5 * boost;
+    this.vx *= .96; this.vy *= .96;
+    this.vy += .03;
+
+  } else if (mode === 'orbit') {
+    this.angle += this.ospeed * (1 + vol * 4);
+    var r  = this.radius * (1 + sv * .8 + vol * .4);
+    var tx = W / 2 + Math.cos(this.angle) * r;
+    var ty = H / 2 + Math.sin(this.angle) * r;
+    this.vx += (tx - this.x) * .06; this.vy += (ty - this.y) * .06;
+    this.vx *= .88; this.vy *= .88;
+
+  } else if (mode === 'rain') {
+    this.vx += (Math.random() - .5) * .12;
+    this.vy += .18 + vol * 3;
+    this.vx *= .98;
+    if (this.y > H + 10) {
+      this.x = Math.random() * W; this.y = -10;
+      this.px = this.x; this.py = this.y;
+      this.vx = 0; this.vy = 0;
+    }
+
+  } else if (mode === 'wave') {
+    var t  = frameCount * .018 + this.phase;
+    var wx = W / 2 + Math.cos(t * .5) * (70 + vol * 110);
+    var wy = H / 2 + Math.sin(t + this.phase) * (90 + vol * 160 + sv * 70);
+    this.vx += (wx - this.x) * .05; this.vy += (wy - this.y) * .05;
+    this.vx *= .91; this.vy *= .91;
+  }
+
+  this.px = this.x; this.py = this.y;
+  this.x += this.vx * (cfg.speed / 3);
+  this.y += this.vy * (cfg.speed / 3);
+
+  if (mode !== 'rain') {
+    if (this.x < -60) this.x = W + 60;
+    if (this.x > W + 60) this.x = -60;
+    if (this.y < -60) this.y = H + 60;
+    if (this.y > H + 60) this.y = -60;
+  }
+};
+
+Particle.prototype.draw = function(p) {
+  var sz = Math.max(.8, this.sz * (1 + vol * 3) * (cfg.size / 4));
+  p.stroke(this.r, this.g, this.b, 120);
+  p.strokeWeight(sz * .35);
+  p.line(this.px, this.py, this.x, this.y);
+  p.noStroke();
+  p.fill(this.r, this.g, this.b, 215);
+  p.ellipse(this.x, this.y, sz, sz);
+  if (vol > .05) {
+    p.fill(this.r, this.g, this.b, 30);
+    p.ellipse(this.x, this.y, sz * 3.5, sz * 3.5);
+  }
+};
+
+// ══════════════════════════════════════════
+// PARTICLES ARRAY
+// ══════════════════════════════════════════
+var particles = [];
+
+function spawnAll(W, H) {
+  particles = [];
+  for (var i = 0; i < cfg.count; i++) particles.push(new Particle(W, H));
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('stMode').textContent = m;
+  particles = [];
+  var map = { explosion:'mExplosion', orbit:'mOrbit', rain:'mRain', wave:'mWave' };
+  document.querySelectorAll('[id^="m"]').forEach(function(b) {
+    if (b.id.length < 10) b.classList.remove('on');
+  });
+  document.getElementById(map[m]).classList.add('on');
+}
+
+function toggleFreeze() {
+  frozen = !frozen;
+  var btn = document.getElementById('btnFreeze');
+  btn.textContent = frozen ? '▶ Retomar' : '❄ Pausar';
+  btn.classList.toggle('on', frozen);
+}
+
+// ══════════════════════════════════════════
+// P5 SKETCH  — no p5.sound at all
+// ══════════════════════════════════════════
+var pInst = null;
+
+function sketch(p) {
+  p.setup = function() {
+    var cnv = p.createCanvas(p.windowWidth, p.windowHeight);
+    cnv.elt.style.position = 'fixed';
+    cnv.elt.style.top = '0';
+    cnv.elt.style.left = '0';
+    cnv.elt.style.zIndex = '1';
+    p.colorMode(p.RGB, 255, 255, 255, 255);
+    p.background(7, 7, 15);
+    spawnAll(p.width, p.height);
+  };
+
+  p.draw = function() {
+    if (frozen) return;
+
+    // read audio volume from Web Audio API
+    var raw = getVolume();
+    vol = vol * .82 + raw * (cfg.sens / 10) * .18;
+    if (vol > 1) vol = 1;
+
+    document.getElementById('stVol').textContent = Math.round(vol * 100);
+    document.getElementById('stPts').textContent = particles.length;
+
+    // fade background
+    p.noStroke();
+    p.fill(7, 7, 15, cfg.trail);
+    p.rect(0, 0, p.width, p.height);
+
+    // maintain particle count
+    while (particles.length < cfg.count) particles.push(new Particle(p.width, p.height));
+    while (particles.length > cfg.count) particles.pop();
+
+    // update + draw
+    for (var i = 0; i < particles.length; i++) {
+      particles[i].update(p.frameCount);
+      particles[i].draw(p);
+    }
+
+    // mouse ripple
+    if (p.mouseIsPressed && p.mouseX >= 0 && p.mouseX <= p.width) {
+      p.noFill();
+      for (var r = 0; r < 4; r++) {
+        var rad = r * 32 + (p.frameCount % 32) * 7;
+        p.stroke(255, 60, 172, Math.max(0, 90 - r * 22));
+        p.strokeWeight(1.2);
+        p.ellipse(p.mouseX, p.mouseY, rad * 2, rad * 2);
+      }
+    }
+  };
+
+  p.mousePressed = function() {
+    if (p.mouseX < 0 || p.mouseX > p.width || p.mouseY < 0 || p.mouseY > p.height) return;
+    for (var i = 0; i < 22; i++) {
+      var pt = new Particle(p.width, p.height);
+      pt.x = p.mouseX; pt.y = p.mouseY; pt.px = pt.x; pt.py = pt.y;
+      var a = Math.random() * Math.PI * 2;
+      var s = Math.random() * 5 + 2;
+      pt.vx = Math.cos(a) * s; pt.vy = Math.sin(a) * s;
+      particles.push(pt);
+    }
+  };
+
+  p.mouseMoved = function() {
+    for (var i = 0; i < particles.length; i++) {
+      var dx = p.mouseX - particles[i].x;
+      var dy = p.mouseY - particles[i].y;
+      var d  = Math.sqrt(dx * dx + dy * dy);
+      if (d < 120 && d > 0) {
+        particles[i].vx += (dx / d) * .4;
+        particles[i].vy += (dy / d) * .4;
+      }
+    }
+  };
+
+  p.keyPressed = function() {
+    if (p.key === ' ')                    toggleFreeze();
+    if (p.key === 'c' || p.key === 'C') { particles = []; p.background(7, 7, 15); }
+    if (p.key === 's' || p.key === 'S') p.saveCanvas('particle-symphony', 'png');
+    if (p.key === '1') setMode('explosion');
+    if (p.key === '2') setMode('orbit');
+    if (p.key === '3') setMode('rain');
+    if (p.key === '4') setMode('wave');
+    if (p.keyCode === p.UP_ARROW) {
+      cfg.sens = Math.min(10, cfg.sens + 1);
+      document.getElementById('sSens').value = cfg.sens;
+      document.getElementById('vSens').textContent = cfg.sens;
+    }
+    if (p.keyCode === p.DOWN_ARROW) {
+      cfg.sens = Math.max(1, cfg.sens - 1);
+      document.getElementById('sSens').value = cfg.sens;
+      document.getElementById('vSens').textContent = cfg.sens;
+    }
+  };
+
+  p.windowResized = function() {
+    p.resizeCanvas(p.windowWidth, p.windowHeight);
+    p.background(7, 7, 15);
+  };
+}
+
+// ══════════════════════════════════════════
+// START BUTTON
+// ══════════════════════════════════════════
+document.getElementById('startBtn').addEventListener('click', function() {
+  var ov = document.getElementById('startOverlay');
+  ov.style.opacity = '0';
+  ov.style.pointerEvents = 'none';
+  setTimeout(function() { ov.style.display = 'none'; }, 420);
+
+  // Start p5 — no p5.sound, so no "Loading..."
+  pInst = new p5(sketch);
+
+  // Start mic automatically (will ask for permission)
+  startMic();
+});
+
+// ══════════════════════════════════════════
+// PANEL
+// ══════════════════════════════════════════
+function bindSlider(slId, valId, key) {
+  document.getElementById(slId).addEventListener('input', function() {
+    cfg[key] = +this.value;
+    document.getElementById(valId).textContent = this.value;
+  });
+}
+bindSlider('sCount','vCount','count');
+bindSlider('sSize', 'vSize', 'size');
+bindSlider('sSpeed','vSpeed','speed');
+bindSlider('sSens', 'vSens', 'sens');
+bindSlider('sTrail','vTrail','trail');
+
+// swatches
+var swBox = document.getElementById('swatches');
+PALS.forEach(function(pal, i) {
+  var sw = document.createElement('div');
+  sw.className = 'sw' + (i === 0 ? ' on' : '');
+  sw.style.background = 'linear-gradient(135deg,' + PAL_CSS[i] + ')';
+  sw.addEventListener('click', function() {
+    palIdx = i;
+    particles.forEach(function(pt) { pt.recolor(); });
+    document.querySelectorAll('.sw').forEach(function(s) { s.classList.remove('on'); });
+    sw.classList.add('on');
+  });
+  swBox.appendChild(sw);
+});
+
+// modes
+document.getElementById('mExplosion').addEventListener('click', function() { setMode('explosion'); });
+document.getElementById('mOrbit').addEventListener('click',     function() { setMode('orbit'); });
+document.getElementById('mRain').addEventListener('click',      function() { setMode('rain'); });
+document.getElementById('mWave').addEventListener('click',      function() { setMode('wave'); });
+
+// mic toggle
+document.getElementById('btnMic').addEventListener('click', function() {
+  if (usingMic) {
+    stopMic();
+    this.classList.remove('on');
+  } else {
+    startMic();
+  }
+});
+
+// file upload
+document.getElementById('fileIn').addEventListener('change', function(e) {
+  var file = e.target.files[0];
+  if (!file) return;
+  stopMic();
+  loadAudioFile(file);
+});
+
+// actions
+document.getElementById('btnClear').addEventListener('click', function() {
+  particles = [];
+  if (pInst) pInst.background(7, 7, 15);
+});
+document.getElementById('btnFreeze').addEventListener('click', toggleFreeze);
+document.getElementById('btnSave').addEventListener('click', function() {
+  if (pInst) pInst.saveCanvas('particle-symphony', 'png');
+});
+
+// panel toggle
+document.getElementById('togglePanel').addEventListener('click', function() {
+  document.getElementById('panel').classList.toggle('hide');
+});
+</script>
+</body>
+</html>
